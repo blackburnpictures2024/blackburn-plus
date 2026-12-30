@@ -1,26 +1,24 @@
 "use client";
-import { useEffect, useRef } from "react";
-import { validStream } from "../lib/types";
-export type PlayerSource = { title: string; url: string; local?: boolean };
-export function Player({ source, onClose }: {source: PlayerSource; onClose: () => void}) {
-  const dialogRef=useRef<HTMLDialogElement>(null);
-  const allowed=source.local ? source.url==="/hero.mp4" : validStream(source.url);
-  const playerUrl=allowed && !source.local ? new URL(source.url) : null;
-  if (playerUrl) playerUrl.searchParams.set("autoplay","true");
-  useEffect(()=>{
-    const dialog=dialogRef.current;
-    if(!dialog)return;
-    const previous=document.body.style.overflow;
-    document.body.style.overflow="hidden";
-    dialog.showModal();
-    return ()=>{dialog.close();document.body.style.overflow=previous;};
-  }, []);
-  return <dialog className="player-dialog" aria-labelledby="player-title" ref={dialogRef} onCancel={e=>{e.preventDefault();onClose();}}>
-    <div className="player-inner">
-      <header className="player-header"><button className="secondary-button" type="button" onClick={onClose} aria-label="Close playback">← Back</button><div><span className="wordmark-small">BLACKBURN+</span><h2 id="player-title">{source.title}</h2></div></header>
-      <div className="player-stage">
-        {!allowed ? <p role="alert">This video is not available.</p> : source.local ? <video src={source.url} controls autoPlay playsInline aria-label={source.title}/> : <iframe title={"Watch "+source.title} src={playerUrl!.toString()} allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen/>}
-      </div>
-    </div>
-  </dialog>;
+import {useEffect,useRef,useState} from "react";
+import {validStream} from "../lib/types";
+import {useViewer} from "./viewer";
+export type PlayerSource={title:string;url:string;local?:boolean;slug?:string;ownerId?:string;startAt?:number};
+type StreamPlayer={currentTime:number;duration:number;paused:boolean;addEventListener:(name:string,fn:()=>void)=>void;removeEventListener:(name:string,fn:()=>void)=>void};
+type StreamFactory=(iframe:HTMLIFrameElement)=>StreamPlayer;
+let sdk:Promise<StreamFactory>|null=null;
+function loadStreamSDK(){const w=window as Window&{Stream?:StreamFactory};if(w.Stream)return Promise.resolve(w.Stream);if(sdk)return sdk;sdk=new Promise<StreamFactory>((resolve,reject)=>{const script=document.createElement("script");script.src="https://embed.cloudflarestream.com/embed/sdk.latest.js";script.async=true;script.onload=()=>w.Stream?resolve(w.Stream):reject(Error("Stream SDK unavailable"));script.onerror=()=>{script.remove();reject(Error("Stream SDK unavailable"));};document.head.appendChild(script);}).catch(e=>{sdk=null;throw e;});return sdk;}
+export function Player({source,onClose}:{source:PlayerSource;onClose:()=>void}){
+ const viewer=useViewer();const dialogRef=useRef<HTMLDialogElement>(null),frameRef=useRef<HTMLIFrameElement>(null),flushRef=useRef<()=>void>(()=>{}),saveRef=useRef(viewer.saveProgress);const [progressError,setProgressError]=useState(false);saveRef.current=viewer.saveProgress;
+ const allowed=source.local?source.url==="/hero.mp4":validStream(source.url);const playerUrl=allowed&&!source.local?new URL(source.url):null;if(playerUrl){playerUrl.searchParams.set("autoplay","true");playerUrl.searchParams.set("primaryColor","#6e6a3f");if(source.startAt&&source.startAt>0)playerUrl.searchParams.set("startTime",String(Math.floor(source.startAt)));}
+ const url=playerUrl?.toString()||"";
+ useEffect(()=>{const dialog=dialogRef.current;if(!dialog)return;const previous=document.body.style.overflow;document.body.style.overflow="hidden";dialog.showModal();return()=>{dialog.close();document.body.style.overflow=previous;};},[]);
+ useEffect(()=>{const frame=frameRef.current,slug=source.slug;if(!frame||!slug||!source.ownerId)return;let active=true;let player:StreamPlayer|null=null;let lastWrite=0;let lastPosition=-1;let lastCompleted=false;let valid=false;let pos=0,duration=0;let chain=Promise.resolve();
+ function snapshot(){if(!player)return false;const p=Number(player.currentTime),d=Number(player.duration);if(!Number.isFinite(p)||!Number.isFinite(d)||d<=0||p<0||d>86400)return false;pos=Math.min(p,d);duration=d;valid=true;return true;}
+ function persist(force=false,ended=false){snapshot();if(!valid||(!ended&&pos<10&&!(source.startAt&&source.startAt>0)))return;const completed=ended||pos/duration>=.95;if(!force&&Date.now()-lastWrite<10000)return;if(Math.floor(pos)===lastPosition&&completed===lastCompleted)return;lastWrite=Date.now();lastPosition=Math.floor(pos);lastCompleted=completed;const p=pos,d=duration;chain=chain.then(()=>saveRef.current(slug!,p,d,ended)).catch(()=>{if(active)setProgressError(true);lastPosition=-1;});}
+ const time=()=>{snapshot();persist();},pause=()=>persist(true),ended=()=>persist(true,true),seeked=()=>persist(true),hide=()=>{if(document.visibilityState==="hidden")persist(true);};const handlers:Record<string,()=>void>={timeupdate:time,pause,ended,seeked};flushRef.current=pause;
+ void loadStreamSDK().then(factory=>{if(!active)return;player=factory(frame);for(const [name,fn] of Object.entries(handlers))player.addEventListener(name,fn);}).catch(()=>{if(active)setProgressError(true);});document.addEventListener("visibilitychange",hide);window.addEventListener("pagehide",pause);
+ return()=>{persist(true);active=false;document.removeEventListener("visibilitychange",hide);window.removeEventListener("pagehide",pause);if(player)for(const [name,fn] of Object.entries(handlers))player.removeEventListener(name,fn);flushRef.current=()=>{};};
+ },[source.slug,source.ownerId,source.startAt,url]);
+ function close(){flushRef.current();onClose();}
+ return <dialog className="player-dialog" aria-labelledby="player-title" ref={dialogRef} onCancel={e=>{e.preventDefault();close();}}><div className="player-inner"><header className="player-header"><button className="secondary-button" type="button" onClick={close} aria-label="Close playback">← Back</button><div><span className="wordmark-small">BLACKBURN+</span><h2 id="player-title">{source.title}</h2>{progressError&&<p className="account-muted" role="status">Viewing progress could not be saved. Playback can continue.</p>}</div></header><div className="player-stage">{!allowed?<p role="alert">This video is not available.</p>:source.local?<video src={source.url} controls autoPlay playsInline aria-label={source.title}/>:<iframe ref={frameRef} title={"Watch "+source.title} src={url} allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen/>}</div></div></dialog>;
 }

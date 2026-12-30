@@ -6,16 +6,17 @@ import { collectionLabel, filterLabels, kindLabel, matchesFilter, imagePath, val
 import { useCatalogue } from "../lib/catalogue";
 import { Player, type PlayerSource } from "./player";
 import SiteHeader from "./header";
+import {useViewer,resumePosition,loginHref,type Progress} from "./viewer";
 
-export function FilmCard({film}: {film: Film}) {
+export function FilmCard({film,progress}: {film: Film;progress?:Progress}) {
   return <Link className="film-card" href={"/film/"+encodeURIComponent(film.slug)}>
     <div className="card-image">{imagePath(film.thumbnail) ? <img src={imagePath(film.thumbnail)} alt="" loading="lazy"/> : <div className="missing-art"/>}<span className="card-badge">{film.status==="coming_soon" ? "COMING SOON" : film.is_free ? "FREE" : "PLUS"}</span><span className="card-play" aria-hidden="true">▶</span></div>
-    <div className="card-info"><h3>{film.title}</h3><p>{collectionLabel(film)}{film.year ? " · "+film.year : ""}</p></div>
+    {progress&&resumePosition(progress)>0&&<div className="resume-track" aria-label="Viewing progress"><div style={{width:Math.min(100,progress.position_seconds/progress.duration_seconds*100)+"%"}}/></div>}<div className="card-info"><h3>{film.title}</h3><p>{collectionLabel(film)}{film.year ? " · "+film.year : ""}</p></div>
   </Link>;
 }
-function Shelf({title,films,href}:{title:string;films:Film[];href?:string}) {
+function Shelf({title,films,href,progress}:{title:string;films:Film[];href?:string;progress?:Progress[]}) {
   if(!films.length)return null;
-  return <section className="shelf section-wrap"><div className="section-heading"><h2>{title}</h2>{href&&<Link className="text-link" href={href}>View all →</Link>}</div><div className="film-row">{films.map(f=><FilmCard key={f.slug} film={f}/>)}</div></section>;
+  return <section className="shelf section-wrap"><div className="section-heading"><h2>{title}</h2>{href&&<Link className="text-link" href={href}>View all →</Link>}</div><div className="film-row">{films.map(f=><FilmCard key={f.slug} film={f} progress={progress?.find(p=>p.slug===f.slug)}/>)}</div></section>;
 }
 function CatalogueStatus({loading,error,retry}:{loading:boolean;error:string;retry:()=>void}) {
   if(loading) return <div className="notice" role="status">Loading catalogue…</div>;
@@ -23,19 +24,29 @@ function CatalogueStatus({loading,error,retry}:{loading:boolean;error:string;ret
   return null;
 }
 function playable(film:Film) {return film.status==="published" && film.is_free && validStream(film.stream_url);}
+function WatchActions({film,onWatch}:{film:Film;onWatch:(source:PlayerSource)=>void}){
+ const v=useViewer();const [busy,setBusy]=useState(false),[error,setError]=useState("");const start=resumePosition(v.progress.find(p=>p.slug===film.slug));const saved=v.list.includes(film.slug);
+ const watch=(at:number)=>onWatch({title:film.title,url:film.stream_url,slug:film.slug,ownerId:v.user?.id,startAt:at});
+ async function toggle(){setBusy(true);setError("");try{await v.toggleList(film.slug);}catch{setError("Could not update My List. Please try again.");}finally{setBusy(false);}}
+ return <>{film.status==="published"&&film.is_free?(v.ready&&!v.user?<Link className="primary-button" href={loginHref(film.slug)}>▶ Sign in to watch</Link>:v.user&&playable(film)?<><button className="primary-button" onClick={()=>watch(start)}>{start?"▶ Continue watching":"▶ Watch now"}</button>{start>0&&<button className="secondary-button" onClick={()=>watch(0)}>Start from beginning</button>}</>:<span className="availability">{v.ready?"Playback unavailable":"Checking account…"}</span>):<span className="availability">{film.status==="coming_soon"?"Coming soon":"PLUS membership is not yet available"}</span>}
+ {v.user?<button className="secondary-button" aria-pressed={saved} disabled={busy||!v.loaded||!!v.error} onClick={toggle}>{saved?"✓ In My List":"+ My List"}</button>:v.ready?<Link className="secondary-button" href={loginHref(film.slug)}>+ My List</Link>:null}{error&&<span className="watch-error" role="alert">{error}</span>}</>;
+}
 export function HomePage() {
   const {films,loading,error,retry}=useCatalogue();
+  const viewer=useViewer();
   const [watching,setWatching]=useState<PlayerSource|null>(null);
   const published=films.filter(f=>f.status==="published");
   const featured=published.find(f=>f.featured)||published[0];
   const selectedHero=featured ? imagePath(featured.backdrop||featured.thumbnail) : "";
   return <div className="public-shell"><SiteHeader/>
     <main>
-      {featured ? <section className="hero"><div className="hero-media">{selectedHero&&<img src={selectedHero} alt="" fetchPriority="high"/>}</div><div className="hero-gradient"/><div className="hero-content"><p className="eyebrow">{collectionLabel(featured)}</p><h1>{featured.title}</h1><div className="film-meta"><span>{kindLabel[featured.kind]}</span>{featured.year&&<span>{featured.year}</span>}{featured.language&&<span>{featured.language}</span>}<span className="hero-free">{featured.is_free?"Free":"PLUS"}</span></div>{featured.synopsis&&<p className="hero-synopsis">{featured.synopsis}</p>}<div className="actions">{playable(featured)&&<button className="primary-button" onClick={()=>setWatching({title:featured.title,url:featured.stream_url})}>▶ Watch now</button>}<Link className="secondary-button" href={"/film/"+featured.slug}>Film details</Link></div></div></section> :
+      {featured ? <section className="hero"><div className="hero-media">{selectedHero&&<img src={selectedHero} alt="" fetchPriority="high"/>}</div><div className="hero-gradient"/><div className="hero-content"><p className="eyebrow">{collectionLabel(featured)}</p><h1>{featured.title}</h1><div className="film-meta"><span>{kindLabel[featured.kind]}</span>{featured.year&&<span>{featured.year}</span>}{featured.language&&<span>{featured.language}</span>}<span className="hero-free">{featured.is_free?"Free":"PLUS"}</span></div>{featured.synopsis&&<p className="hero-synopsis">{featured.synopsis}</p>}<div className="actions"><WatchActions film={featured} onWatch={setWatching}/><Link className="secondary-button" href={"/film/"+featured.slug}>Film details</Link></div></div></section> :
       <section className="hero hero-empty"><div className="hero-media"><img src="/hero-banner.jpeg" alt=""/></div><div className="hero-gradient"/><div className="hero-content"><h1>BLACKBURN+</h1><p>Stories from South Africa and beyond.</p><Link className="primary-button" href="/browse">Explore films</Link></div></section>}
       <div className="section-wrap collection-strip"><Link href="/browse">All titles</Link><Link href="/feature-films">Feature films</Link><Link href="/short-films">Short films</Link><Link href="/browse?type=series">Series</Link><Link href="/doccies">Documentaries</Link><Link href="/waterloo-film-festival">Waterloo Film Festival</Link></div>
       <CatalogueStatus {...{loading,error,retry}}/>
       {!loading&&!error&&<>
+        {viewer.user&&<Shelf title="Continue Watching" films={viewer.progress.filter(p=>resumePosition(p)>0).map(p=>published.find(f=>f.slug===p.slug&&f.is_free)).filter((f):f is Film=>!!f)} progress={viewer.progress} href="/my-list"/>}
+        {viewer.user&&<Shelf title="My List" films={viewer.list.map(slug=>films.find(f=>f.slug===slug)).filter((f):f is Film=>!!f)} href="/my-list"/>}
         <Shelf title="BLACKBURN+ Originals" films={published.filter(f=>f.collection==="original")} href="/browse?type=original"/>
         <Shelf title="Waterloo Film Festival selections" films={published.filter(f=>f.collection==="festival")} href="/waterloo-film-festival"/>
         <Shelf title="Explore the catalogue" films={published} href="/browse"/>
@@ -43,7 +54,7 @@ export function HomePage() {
       </>}
       <section className="section-wrap platform-promo"><div><p className="eyebrow">BLACKBURN+</p><h2>Your home for independent cinema.</h2><p>Watch, discover and celebrate stories from our filmmakers.</p><button className="secondary-button" onClick={()=>setWatching({title:"BLACKBURN+ trailer",url:"/hero.mp4",local:true})}>▶ Watch platform trailer</button></div><img src="/hero-banner.jpeg" alt="BLACKBURN+ promotional artwork" loading="lazy"/></section>
     </main>
-    {watching&&<Player key={watching.url} source={watching} onClose={()=>setWatching(null)}/>}
+    {watching&&(!watching.ownerId||viewer.user?.id===watching.ownerId)&&<Player key={watching.url} source={watching} onClose={()=>setWatching(null)}/>}
   </div>;
 }
 
@@ -65,11 +76,12 @@ export function BrowsePage({initialFilter="all",initialQuery=""}:{initialFilter?
 }
 export function FilmDetails({slug}:{slug:string}) {
   const {films,loading,error,retry}=useCatalogue();
+  const viewer=useViewer();
   const [watching,setWatching]=useState<PlayerSource|null>(null);
   const film=films.find(f=>f.slug===slug);
   const fields=film?[["Director",film.director],["Cast",film.cast],["Language",film.language],["Subtitles",film.subtitle_languages],["Age classification",film.age_rating]]:[], currentFields=fields.filter(([,value])=>value);
   if(!film)return <div className="public-shell"><SiteHeader/><main className="section-wrap browse-page"><CatalogueStatus {...{loading,error,retry}}/>{!loading&&!error&&<div className="notice"><h1>Title not available</h1><p>This title may no longer be in the catalogue.</p><Link className="primary-button" href="/browse">Browse films</Link></div>}</main></div>;
-  return <div className="public-shell"><SiteHeader/><main><section className="hero detail-hero"><div className="hero-media">{imagePath(film.backdrop||film.thumbnail)&&<img src={imagePath(film.backdrop||film.thumbnail)} alt=""/>}</div><div className="hero-gradient"/><div className="hero-content"><Link className="breadcrumb" href="/browse">← Browse catalogue</Link><p className="eyebrow">{collectionLabel(film)}</p><h1>{film.title}</h1><div className="film-meta"><span>{kindLabel[film.kind]}</span>{film.year&&<span>{film.year}</span>}{film.runtime_minutes&&<span>{film.runtime_minutes} min</span>}{film.age_rating&&<span>{film.age_rating}</span>}<span>{film.status==="coming_soon"?"Coming soon":film.is_free?"Free":"PLUS"}</span></div>{film.synopsis&&<p className="hero-synopsis">{film.synopsis}</p>}<div className="actions">{playable(film)?<button className="primary-button" onClick={()=>setWatching({title:film.title,url:film.stream_url})}>▶ Watch now</button>:<span className="availability">{film.status==="coming_soon"?"Coming soon":film.is_free?"Playback unavailable":"PLUS membership is not yet available"}</span>}{validStream(film.trailer_url)&&<button className="secondary-button" onClick={()=>setWatching({title:film.title+" · Trailer",url:film.trailer_url})}>▶ Watch trailer</button>}</div></div></section>
+  return <div className="public-shell"><SiteHeader/><main><section className="hero detail-hero"><div className="hero-media">{imagePath(film.backdrop||film.thumbnail)&&<img src={imagePath(film.backdrop||film.thumbnail)} alt=""/>}</div><div className="hero-gradient"/><div className="hero-content"><Link className="breadcrumb" href="/browse">← Browse catalogue</Link><p className="eyebrow">{collectionLabel(film)}</p><h1>{film.title}</h1><div className="film-meta"><span>{kindLabel[film.kind]}</span>{film.year&&<span>{film.year}</span>}{film.runtime_minutes&&<span>{film.runtime_minutes} min</span>}{film.age_rating&&<span>{film.age_rating}</span>}<span>{film.status==="coming_soon"?"Coming soon":film.is_free?"Free":"PLUS"}</span></div>{film.synopsis&&<p className="hero-synopsis">{film.synopsis}</p>}<div className="actions"><WatchActions film={film} onWatch={setWatching}/>{validStream(film.trailer_url)&&<button className="secondary-button" onClick={()=>setWatching({title:film.title+" · Trailer",url:film.trailer_url})}>▶ Watch trailer</button>}</div></div></section>
     {!!currentFields.length&&<section className="section-wrap film-information"><h2>Film information</h2><dl>{currentFields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}
-    <Shelf title="More to discover" films={films.filter(f=>f.slug!==film.slug&&f.status==="published")} href="/browse"/></main>{watching&&<Player source={watching} key={watching.url} onClose={()=>setWatching(null)}/>}</div>;
+    <Shelf title="More to discover" films={films.filter(f=>f.slug!==film.slug&&f.status==="published")} href="/browse"/></main>{watching&&(!watching.ownerId||viewer.user?.id===watching.ownerId)&&<Player source={watching} key={watching.url} onClose={()=>setWatching(null)}/>}</div>;
 }

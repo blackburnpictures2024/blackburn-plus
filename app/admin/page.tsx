@@ -127,7 +127,7 @@ export default function AdminPage() {
   const feedback=<>{error&&<p className="admin-status error" role="alert">{error}</p>}{message&&<p className="admin-status" role="status">{message}</p>}</>;
   if(auth!=="authorized")return <main className="admin-shell">{header}<section className="admin-auth">
     {auth==="loading"?<p role="status">Checking staff access…</p>:auth==="unconfigured"?<><h2>Database configuration required</h2><p>This dashboard needs the BLACKBURN+ Supabase project before it can save any films.</p></>:auth==="denied"?<><h2>Catalogue access unavailable</h2><p>{userEmail} is signed in, but an administrator must approve this account or restore database access. Staff access cannot be granted from this page.</p>{feedback}<button className="secondary-button" onClick={()=>void loadStaff()}>Check access again</button></>:<>
-      <h2>Staff sign in</h2><p>Access is restricted to approved staff accounts. Viewer registration and payments are not active.</p><form className="admin-form" onSubmit={login}>
+      <h2>Staff sign in</h2><p>Access is restricted to approved staff accounts. Viewers manage their accounts separately. Payments are not active.</p><form className="admin-form" onSubmit={login}>
       <label className="admin-field">Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required/></label>
       <label className="admin-field">Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/></label>
       <button className="primary-button" disabled={busy} type="submit">{busy?"Signing in…":"Sign in"}</button>
