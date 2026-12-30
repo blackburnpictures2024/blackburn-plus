@@ -15,13 +15,22 @@
 @media (max-width:650px){.nav-inner{padding-top:9px;padding-bottom:9px;column-gap:8px}.brand{width:124px}.join-button{font-size:11px;padding:9px 10px}.search-form{max-width:fit-content}.search-form input{width:clamp(66px,22vw,135px);font-size:12px}.search-form button{display:none}.primary-nav{gap:18px;font-size:13px;flex-basis:100%;padding-top:4px;padding-bottom:4px}.hero{min-height:560px}.hero-media img{object-position:65% center}.hero-gradient{background:linear-gradient(0deg,#0a0a0a 0%,#0a0a0ae8 28%,#0a0a0a36 65%,transparent 100%),linear-gradient(90deg,#0a0a0a49,transparent)}.hero-content{padding-bottom:37px;padding-top:180px}.hero h1{font-size:clamp(39px,11vw,58px)}.hero-synopsis{font-size:14px;line-height:1.55}.collection-strip{padding-top:8px;margin-top:0;padding-bottom:15px}.film-row{grid-auto-columns:75%;gap:11px}.shelf{padding-bottom:21px}.catalogue-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.card-info{padding:9px}.card-info h3{font-size:13px}.card-info p{font-size:11px}.platform-promo{flex-direction:column;align-items:stretch;gap:18px;padding-top:30px;padding-bottom:30px}.platform-promo img{width:100%}.site-footer{align-items:flex-start;flex-direction:column;gap:17px}.admin-workspace{grid-template-columns:minmax(0,1fr)}.admin-grid{grid-template-columns:1fr}.admin-top>div:last-child{flex-wrap:wrap}.admin-panel,.admin-editor{padding:15px}.admin-auth{padding:22px}.player-header .secondary-button{padding:9px 12px;min-height:38px}.membership-dialog{padding:27px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 
-/* Original BLACKBURN+ welcome ident: one brief, silent appearance per tab session. */
+/* Original BLACKBURN+ crystal ident: once per public browser-tab session. */
 .bb-welcome{display:none;position:fixed;inset:0;z-index:200;background:#000;align-items:center;justify-items:center;overflow:hidden;pointer-events:none}
 .bb-welcome img{width:min(87vw,660px);max-height:78vh;height:auto;object-fit:contain;opacity:0}
-html[data-bb-welcome="show"] .bb-welcome{display:grid;pointer-events:auto;animation:bb-welcome-out 1.8s ease-in-out both}
-html[data-bb-welcome="show"] .bb-welcome img{animation:bb-welcome-mark 1.8s ease-in-out both}
-html[data-bb-welcome="show"] #bb-site-content{animation:bb-site-reveal 1ms 1.15s steps(1,end) both}
-@keyframes bb-welcome-out{0%,65%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
-@keyframes bb-welcome-mark{0%{opacity:0;transform:scale(.98)}22%,66%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.015)}}
+.bb-welcome audio{display:none}
+.bb-welcome-controls{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:none;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.bb-welcome-controls button{border:1px solid #555232;border-radius:7px;background:#111;color:#c9c7b2;min-height:42px;padding:10px 14px;font-size:12px;font-weight:600}
+.bb-welcome-controls button:hover{background:#25251c;color:#fff;border-color:var(--brand-text)}
+#bb-welcome-sound{display:none}
+html[data-bb-welcome="pending"] .bb-welcome,html[data-bb-welcome="show"] .bb-welcome{display:grid;pointer-events:auto}
+html[data-bb-welcome="pending"] #bb-site-content{visibility:hidden}
+html[data-bb-welcome="show"] .bb-welcome{animation:bb-welcome-out 6.8s ease-in-out both}
+html[data-bb-welcome="show"] .bb-welcome img{animation:bb-welcome-mark 6.8s ease-in-out both}
+html[data-bb-welcome="show"] .bb-welcome-controls{display:flex}
+html[data-bb-welcome="show"][data-bb-sound="blocked"] #bb-welcome-sound{display:inline-flex}
+html[data-bb-welcome="show"] #bb-site-content{animation:bb-site-reveal 1ms 5.8s steps(1,end) both}
+@keyframes bb-welcome-out{0%,85%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+@keyframes bb-welcome-mark{0%{opacity:0;transform:scale(.98)}11%,85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.015)}}
 @keyframes bb-site-reveal{from{visibility:hidden}to{visibility:visible}}
-@media(prefers-reduced-motion:reduce){html[data-bb-welcome="show"] .bb-welcome{display:none}html[data-bb-welcome="show"] #bb-site-content{visibility:visible}}
+@media(prefers-reduced-motion:reduce){html[data-bb-welcome="pending"] .bb-welcome,html[data-bb-welcome="show"] .bb-welcome{display:none}html[data-bb-welcome="pending"] #bb-site-content,html[data-bb-welcome="show"] #bb-site-content{visibility:visible}}
