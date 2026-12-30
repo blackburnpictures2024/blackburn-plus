@@ -1,12 +1,80 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+type Film = {
+  title: string;
+  tag: string;
+  free: boolean;
+  video: string;
+  thumbnail: string;
+  desc: string;
+};
+
+function FilmPlayer({ film, onClose }: { film: Film; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const playerUrl = new URL(film.video);
+  playerUrl.searchParams.set("autoplay", "true");
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog.showModal();
+
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="film-player-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      style={{ position: "fixed", inset: 0, margin: 0, width: "100%", height: "100%", maxWidth: "none", maxHeight: "none", padding: 0, border: "none", background: "black", color: "white", overflow: "hidden" }}
+    >
+      <div style={{ display: "flex", flexDirection: "column", height: "100%", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+        <header style={{ display: "flex", alignItems: "center", gap: "14px", flexShrink: 0, padding: "max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left))", borderBottom: "1px solid #222" }}>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Back to film details"
+            style={{ flexShrink: 0, background: "#1a1a1a", border: "1px solid #333", color: "white", padding: "10px 14px", borderRadius: "8px", fontWeight: "bold", cursor: "pointer" }}
+          >
+            ← Back
+          </button>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <span style={{ display: "block", color: "#C9A86A", fontSize: "11px", fontWeight: "bold", letterSpacing: "1px" }}>BLACKBURN+</span>
+            <h2 id="film-player-title" style={{ fontSize: "clamp(15px, 3vw, 21px)", lineHeight: 1.3, margin: 0, overflowWrap: "anywhere" }}>{film.title}</h2>
+          </div>
+        </header>
+        <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
+          <iframe
+            title={`Watch ${film.title}`}
+            src={playerUrl.toString()}
+            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            style={{ position: "absolute", inset: 0, display: "block", border: "none", width: "100%", height: "100%" }}
+          />
+        </div>
+      </div>
+    </dialog>
+  );
+}
 
 export default function Home() {
   const [showJoin, setShowJoin] = useState(false);
   const [isPlus, setIsPlus] = useState(false);
-  const [selected, setSelected] = useState<any>(null);
+  const [selected, setSelected] = useState<Film | null>(null);
+  const [watching, setWatching] = useState<Film | null>(null);
 
-  const films = [
+  const films: Film[] = [
     { title: "Izizwe and the Odd Spirit", tag: "BLACKBURN+ Original", free: true, video: "https://customer-3i7s1ri7gs1vb7n1.cloudflarestream.com/263cec5098ad4ff3ce0b60eb0eef35c9/iframe", thumbnail: "/izizwe.jpg", desc: "Feature Film • 2025 • A Blackburn+ Original" },
     { title: "YOUR NEIGHBOURHOOD", tag: "Waterloo 2026 Selection", free: true, video: "https://customer-3i7s1ri7gs1vb7n1.cloudflarestream.com/b988d4fa48be8de4c813aff623500415/iframe", thumbnail: "/Your-neighbourhood.jpg", desc: "Waterloo Film Festival 2026" },
     { title: "THE GRADUATE", tag: "Waterloo 2026 Selection", free: true, video: "https://customer-3i7s1ri7gs1vb7n1.cloudflarestream.com/5cca5934e039de74b29a7f40e74a6a77/iframe", thumbnail: "/the-graduate.jpg", desc: "Waterloo Film Festival 2026" },
@@ -97,17 +165,19 @@ export default function Home() {
       {/* DETAIL POPUP WHEN YOU CLICK A CARD */}
       {selected && (
         <div onClick={() => setSelected(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#111", borderRadius: "14px", width: "100%", maxWidth: "720px", overflow: "hidden" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#111", borderRadius: "14px", width: "100%", maxWidth: "720px", maxHeight: "calc(100dvh - 32px)", overflowX: "hidden", overflowY: "auto" }}>
             <img src={selected.thumbnail} style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }} />
             <div style={{ padding: "20px" }}>
               <h2 style={{ margin: 0 }}>{selected.title}</h2>
               <p style={{ color: "#aaa" }}>{selected.tag} • {selected.desc}</p>
-              <a href={selected.video} target="_blank" style={{ display: "block", marginTop: "14px", background: "white", color: "black", textAlign: "center", padding: "14px", borderRadius: "8px", fontWeight: "bold", textDecoration: "none" }}>▶ WATCH NOW - FREE</a>
+              <button type="button" onClick={() => setWatching(selected)} style={{ display: "block", width: "100%", marginTop: "14px", background: "white", color: "black", textAlign: "center", padding: "14px", border: "none", borderRadius: "8px", fontWeight: "bold", cursor: "pointer" }}>▶ WATCH NOW - FREE</button>
               <button onClick={() => setSelected(null)} style={{ width: "100%", background: "transparent", color: "#aaa", padding: "10px", border: "none", cursor: "pointer", marginTop: "6px" }}>Close</button>
             </div>
           </div>
         </div>
       )}
+
+      {watching && <FilmPlayer key={watching.video} film={watching} onClose={() => setWatching(null)} />}
 
       {showJoin && (
         <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }}>
