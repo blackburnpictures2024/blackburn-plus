@@ -165,7 +165,7 @@ export default function Home() {
       {/* DETAIL POPUP WHEN YOU CLICK A CARD */}
       {selected && (
         <div onClick={() => setSelected(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#111", borderRadius: "14px", width: "100%", maxWidth: "720px", overflow: "hidden" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#111", borderRadius: "14px", width: "100%", maxWidth: "720px", maxHeight: "calc(100dvh - 32px)", overflowX: "hidden", overflowY: "auto" }}>
             <img src={selected.thumbnail} style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }} />
             <div style={{ padding: "20px" }}>
               <h2 style={{ margin: 0 }}>{selected.title}</h2>
