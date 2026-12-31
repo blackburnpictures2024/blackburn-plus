@@ -1,3 +1,3 @@
-// Stage 1: public account rollout on blackburnplus.com while real-domain email recovery is tested.
-// Set true only after the live flow passes, then apply the separate authenticated playback migration.
-export const REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK: boolean = false;
+// Stage 2: verified viewer accounts are required for full-film playback.
+// Keep this flag and the authenticated playback API policy aligned.
+export const REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK: boolean = true;
