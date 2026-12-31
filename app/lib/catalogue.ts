@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import type {Film} from "./types";
 import {getSupabase} from "./supabase";
 import {useViewer} from "../components/viewer";
+import { REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK } from "./release";
 export async function readCatalogue(admin=false,includePlayback=true):Promise<Film[]>{
  const db=getSupabase();if(!db)throw Error("Catalogue connection unavailable.");
  let query=db.from("bb_titles").select("*").order("display_order").order("title");if(!admin)query=query.in("status",["published","coming_soon"]);
@@ -12,6 +13,6 @@ export async function readCatalogue(admin=false,includePlayback=true):Promise<Fi
  return rows.map(f=>({...f,stream_url:streams[f.slug]||""}));
 }
 export function useCatalogue(){const {ready,user}=useViewer();const [films,setFilms]=useState<Film[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[attempt,setAttempt]=useState(0);const id=user?.id||"";
- useEffect(()=>{if(!ready)return;let active=true;setLoading(true);setError("");setFilms([]);readCatalogue(false,!!id).then(f=>{if(active)setFilms(f);}).catch(()=>{if(active)setError("The catalogue could not be loaded. Please try again.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[ready,id,attempt]);
+ useEffect(()=>{if(!ready)return;let active=true;setLoading(true);setError("");setFilms([]);readCatalogue(false,!REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK||!!id).then(f=>{if(active)setFilms(f);}).catch(()=>{if(active)setError("The catalogue could not be loaded. Please try again.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[ready,id,attempt]);
  return {films,loading,error,retry:()=>setAttempt(n=>n+1)};
 }
