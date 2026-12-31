@@ -6,9 +6,9 @@ The Cloudflare Worker `blackburn-plus-playback` is deployed from the dashboard a
 - The web app calls its same-origin `/api/playback` bridge, never places the viewer bearer in a URL, and accepts signed iframes only from the configured Stream host.
 - Test locally with `node --test cloudflare/playback-worker.test.mjs` (mocked Auth, database and Stream). These are unit tests, not proof of real signed playback.
 
-## Rollout
-1. Deploy the Worker with the Stream binding in production. Confirm health HTTP 200 and unauthenticated POST HTTP 401.
-2. Website is configured for pilot title YOUR NEIGHBOURHOOD only via `requiresSignedPlayback` in `app/lib/release.ts`. Test signed viewer playback on the deployed site BEFORE making the pilot private. Raw URLs remain accessible during the pilot.
-3. Turn on Require Signed URLs only for that specific Cloudflare film; verify signed viewer playback and failure of the old raw link. Roll back the privacy checkbox if signed viewing fails.
-4. After a successful live pilot, switch `REQUIRE_SIGNED_STREAM_FOR_ALL` on, verify playback on the website, then turn on Require Signed URLs for the other six published full films. Keep public trailers separate. For every future full film, enable Require Signed URLs at Cloudflare before publishing.
-5. No direct video IDs should be usable after Cloudflare privacy is enabled. Tokens can still be shared until expiry, and this is not DRM. Do not expose valid tokens in logs or screenshots. Keep the current RLS policies and the admin catalogue access unchanged.
+## Rollout and operating procedure
+- The live pilot YOUR NEIGHBOURHOOD passed viewer playback before and after Require Signed URLs was enabled; its original watch and iframe URLs both returned HTTP 401.
+- This release enables `REQUIRE_SIGNED_STREAM_FOR_ALL` in the web app. Deploy it before enabling Require Signed URLs on the other six existing published films. Verify every film's Cloudflare setting and representative raw URLs; test signed viewing once deployed.
+- For every future full film: upload to BLACKBURN+'s Cloudflare Stream account, enable Require Signed URLs for the film in its Cloudflare settings, save, verify the old unsigned URL no longer works, then publish the title in BLACKBURN+'s admin catalogue. Keep trailers separate and public. Never use a full film as a public trailer.
+- The Worker accepts only the configured customer Stream account and published free titles. A failure must not fall back to an unsigned link. Tokens can still be shared until they expire, and this is not DRM.
+- Do not expose valid short-lived tokens in logs or screenshots. Keep the current viewer RLS policies and staff catalogue access in place. If signing fails, inspect Worker readiness, viewer authorization and the title's stored Stream ID before considering any rollback.
