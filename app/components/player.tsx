@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {validStream} from "../lib/types";
+import {validStream,validSignedStream} from "../lib/types";
+import {requiresSignedPlayback} from "../lib/release";
 import {useViewer} from "./viewer";
 export type PlayerSource={title:string;url:string;local?:boolean;slug?:string;ownerId?:string;startAt?:number};
 type StreamPlayer={currentTime:number;duration:number;paused:boolean;addEventListener:(name:string,fn:()=>void)=>void;removeEventListener:(name:string,fn:()=>void)=>void};
@@ -9,7 +10,7 @@ let sdk:Promise<StreamFactory>|null=null;
 function loadStreamSDK(){const w=window as Window&{Stream?:StreamFactory};if(w.Stream)return Promise.resolve(w.Stream);if(sdk)return sdk;sdk=new Promise<StreamFactory>((resolve,reject)=>{const script=document.createElement("script");script.src="https://embed.cloudflarestream.com/embed/sdk.latest.js";script.async=true;script.onload=()=>w.Stream?resolve(w.Stream):reject(Error("Stream SDK unavailable"));script.onerror=()=>{script.remove();reject(Error("Stream SDK unavailable"));};document.head.appendChild(script);}).catch(e=>{sdk=null;throw e;});return sdk;}
 export function Player({source,onClose}:{source:PlayerSource;onClose:()=>void}){
  const viewer=useViewer();const dialogRef=useRef<HTMLDialogElement>(null),frameRef=useRef<HTMLIFrameElement>(null),flushRef=useRef<()=>void>(()=>{}),saveRef=useRef(viewer.saveProgress);const [progressError,setProgressError]=useState(false);saveRef.current=viewer.saveProgress;
- const allowed=source.local?source.url==="/hero.mp4":validStream(source.url);const playerUrl=allowed&&!source.local?new URL(source.url):null;if(playerUrl){playerUrl.searchParams.set("autoplay","true");playerUrl.searchParams.set("primaryColor","#6e6a3f");if(source.startAt&&source.startAt>0)playerUrl.searchParams.set("startTime",String(Math.floor(source.startAt)));}
+ const allowed=source.local?source.url==="/hero.mp4":source.slug&&requiresSignedPlayback(source.slug)?!!source.ownerId&&validSignedStream(source.url):validStream(source.url);const playerUrl=allowed&&!source.local?new URL(source.url):null;if(playerUrl){playerUrl.searchParams.set("autoplay","true");playerUrl.searchParams.set("primaryColor","#6e6a3f");if(source.startAt&&source.startAt>0)playerUrl.searchParams.set("startTime",String(Math.floor(source.startAt)));}
  const url=playerUrl?.toString()||"";
  useEffect(()=>{const dialog=dialogRef.current;if(!dialog)return;const previous=document.body.style.overflow;document.body.style.overflow="hidden";dialog.showModal();return()=>{dialog.close();document.body.style.overflow=previous;};},[]);
  useEffect(()=>{const frame=frameRef.current,slug=source.slug;if(!frame||!slug||!source.ownerId)return;let active=true;let player:StreamPlayer|null=null;let lastWrite=0;let lastPosition=-1;let lastCompleted=false;let valid=false;let pos=0,duration=0;let chain=Promise.resolve();

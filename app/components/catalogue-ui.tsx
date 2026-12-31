@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { Film, Filter } from "../lib/types";
 import { collectionLabel, filterLabels, kindLabel, matchesFilter, imagePath, validStream } from "../lib/types";
 import { useCatalogue } from "../lib/catalogue";
-import { REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK } from "../lib/release";
+import { REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK, requiresSignedPlayback } from "../lib/release";
+import { signedPlayback } from "../lib/playback";
 import { Player, type PlayerSource } from "./player";
 import SiteHeader from "./header";
 import {useViewer,resumePosition,loginHref,type Progress} from "./viewer";
@@ -26,10 +27,19 @@ function CatalogueStatus({loading,error,retry}:{loading:boolean;error:string;ret
 }
 function playable(film:Film) {return film.status==="published" && film.is_free && validStream(film.stream_url);}
 function WatchActions({film,onWatch}:{film:Film;onWatch:(source:PlayerSource)=>void}){
- const v=useViewer();const [busy,setBusy]=useState(false),[error,setError]=useState("");const start=resumePosition(v.progress.find(p=>p.slug===film.slug));const saved=v.list.includes(film.slug);
- const watch=(at:number)=>onWatch({title:film.title,url:film.stream_url,slug:film.slug,ownerId:v.user?.id,startAt:at});
+ const v=useViewer();const [busy,setBusy]=useState(false),[watchBusy,setWatchBusy]=useState(false),[error,setError]=useState("");const start=resumePosition(v.progress.find(p=>p.slug===film.slug));const saved=v.list.includes(film.slug);
+ async function watch(at:number){
+   if(watchBusy)return;
+   const ownerId=v.user?.id;
+   if(!requiresSignedPlayback(film.slug)){onWatch({title:film.title,url:film.stream_url,slug:film.slug,ownerId,startAt:at});return;}
+   if(!ownerId){setError("Please sign in to watch.");return;}
+   setWatchBusy(true);setError("");
+   try{const url=await signedPlayback(film.slug,ownerId);onWatch({title:film.title,url,slug:film.slug,ownerId,startAt:at});}
+   catch(e){setError(e instanceof Error && e.name === "Error" ? e.message : "Secure playback is temporarily unavailable. Please try again.");}
+   finally{setWatchBusy(false);}
+ }
  async function toggle(){setBusy(true);setError("");try{await v.toggleList(film.slug);}catch{setError("Could not update My List. Please try again.");}finally{setBusy(false);}}
- return <>{film.status==="published"&&film.is_free?(v.ready&&REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK&&!v.user?<Link className="primary-button" href={loginHref(film.slug)}>▶ Sign in to watch</Link>:v.ready&&(!REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK||!!v.user)&&playable(film)?<><button className="primary-button" onClick={()=>watch(start)}>{start?"▶ Continue watching":"▶ Watch now"}</button>{start>0&&<button className="secondary-button" onClick={()=>watch(0)}>Start from beginning</button>}</>:<span className="availability">{v.ready?"Playback unavailable":"Checking account…"}</span>):<span className="availability">{film.status==="coming_soon"?"Coming soon":"PLUS membership is not yet available"}</span>}
+ return <>{film.status==="published"&&film.is_free?(v.ready&&REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK&&!v.user?<Link className="primary-button" href={loginHref(film.slug)}>▶ Sign in to watch</Link>:v.ready&&(!REQUIRE_VIEWER_ACCOUNT_FOR_PLAYBACK||!!v.user)&&playable(film)?<><button className="primary-button" disabled={watchBusy} onClick={()=>watch(start)}>{watchBusy?"Preparing playback…":start?"▶ Continue watching":"▶ Watch now"}</button>{start>0&&<button className="secondary-button" disabled={watchBusy} onClick={()=>watch(0)}>Start from beginning</button>}</>:<span className="availability">{v.ready?"Playback unavailable":"Checking account…"}</span>):<span className="availability">{film.status==="coming_soon"?"Coming soon":"PLUS membership is not yet available"}</span>}
  {v.user?<button className="secondary-button" aria-pressed={saved} disabled={busy||!v.loaded||!!v.error} onClick={toggle}>{saved?"✓ In My List":"+ My List"}</button>:v.ready?<Link className="secondary-button" href={loginHref(film.slug)}>+ My List</Link>:null}{error&&<span className="watch-error" role="alert">{error}</span>}</>;
 }
 export function HomePage() {

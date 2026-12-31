@@ -47,3 +47,8 @@ export function streamFromInput(input: string) {
   if (/^[a-f0-9]{32}$/.test(v)) return "https://customer-3i7s1ri7gs1vb7n1.cloudflarestream.com/"+v+"/iframe";
   return v;
 }
+
+// Signed URLs must belong to our own Stream account. Never accept arbitrary iframes.
+export function validSignedStream(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 8192 && /^https:\/\/customer-3i7s1ri7gs1vb7n1\.cloudflarestream\.com\/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\/iframe$/.test(value);
+}
